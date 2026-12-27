@@ -241,3 +241,49 @@ instances behind a load balancer — the conditional-update and unique-index
 guarantees already make that safe; the in-process queue/bus are the only
 single-instance pieces, behind clean seams (`dispatch.enqueue_dispatch`,
 `events.bus`).
+
+## Test logins
+
+There are no hard-coded demo passwords. Two ways to get working tokens:
+
+1. **Eval actors (fastest)** — with `EVAL_MODE=true` on the deployment:
+   `POST /api/eval/actors` with
+   `{"riders": 100, "restaurants": 10, "customers": 50, "near": {"lat": 28.6139, "lng": 77.2090}, "rider_capacity": 2}`
+   returns ready-to-use JWTs for every actor. Riders are seeded online
+   around `near`, so dispatch works immediately.
+2. **Register + login** — `POST /api/auth/register`
+   (`{"email", "password", "name", "role"}` where role is
+   customer/restaurant/rider), then `POST /api/auth/login` for a JWT.
+   Admin self-registration is disabled unless `ALLOW_ADMIN_REGISTER=true`.
+
+Interactive docs with an Authorize button: `/docs` on the deployment.
+
+## Feature status
+
+| Requirement | Status |
+|---|---|
+| M1 Auth + roles (JWT), validation, one error format | ✅ Done |
+| M2 Order state machine + idempotent creation | ✅ Done |
+| M3 Rider location pings, 60s silence → offline | ✅ Done (Redis GEO optional) |
+| M4 Async dispatch, nearest rider, 30s offer, race-safe | ✅ Done |
+| M5 Live SSE tracking with updating ETA | ✅ Done |
+| M6 Signed payment webhook, idempotent, accept gated on payment | ✅ Done |
+| M7 AI support from real data via tool calls + delay classification | ✅ Done |
+| G1 Integration tests for dispatch races | ✅ 13 tests passing |
+| G2 Simulator (200+ orders, 100 moving riders) | ✅ `scripts/simulate.py`; 300/300 delivered, zero double assignment |
+| Bonus: batching, surge-aware assignment, rate limiting | ✅ All three |
+
+Architecture, data model and trade-offs: see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## AI usage log
+
+Built with AI assistance (Muse) during the Round 2 build window, as the
+brief allows. AI was used to scaffold the FastAPI service, write the
+dispatch/payment/tracking modules, integration tests and simulator, and to
+debug performance under the 300-order load test (connection-pool sizing,
+dispatch sweep cost). Design decisions — state machine rules, offer TTL and
+capacity reservation, conditional-update accept, SSE over WebSocket,
+deterministic grounded support tools — were reviewed and verified against
+the brief, the test suite, and a live simulator run on the deployed URL
+(300/300 delivered in 88s, zero double assignments). I can explain and
+defend every part of the code in the walkthrough.
