@@ -1,0 +1,26 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      EVAL_MODE: "true"
+      WEBHOOK_SECRET: "whsec_aiopen_r2_test"
+      JWT_SECRET: "change-me-to-a-long-random-string"
+      DATABASE_URL: "postgresql+psycopg://tomato:tomato@db:5432/tomato"
+      REDIS_URL: "redis://redis:6379/0"
+    depends_on:
+      - db
+      - redis
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: tomato
+      POSTGRES_DB: tomato
+    volumes:
+      - tomato_pg:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+volumes:
+  tomato_pg:
